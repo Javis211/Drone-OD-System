@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社区支持 - ODsystem</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">ODsystem</a>
+    <ul class="nav-links">
+      <li><a href="index.html">首页</a></li>
+      <li><a href="task-publish.html">任务发布</a></li>
+      <li><a href="image-upload.html">图像上传</a></li>
+      <li><a href="algorithm-management.html">算法管理</a></li>
+      <li><a href="detection-results.html">检测结果</a></li>
+      <li><a href="account.html">个人账户</a></li>
+      <li><a href="community-support.html">社区支持</a></li>
+    </ul>
+  </header>
+
+  <main class="container">
+    <section class="page-title">
+      <h1>社区支持页面</h1>
+      <p>发布问题、经验与案例，形成协作式运维与算法优化社区。</p>
+    </section>
+
+    <section class="panel">
+      <h2>发布帖子</h2>
+      <form id="postForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="author">发布者</label>
+            <input id="author" name="author" placeholder="你的昵称" />
+          </div>
+          <div class="field">
+            <label for="title">标题</label>
+            <input id="title" name="title" required placeholder="如：夜间红外识别优化经验" />
+          </div>
+        </div>
+        <div class="field" style="margin-top:10px;">
+          <label for="content">内容</label>
+          <textarea id="content" name="content" required placeholder="请输入经验、问题或建议"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit">发布到社区</button>
+          <button type="button" class="secondary" id="refreshPosts">刷新列表</button>
+        </div>
+      </form>
+      <div id="postMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+      <h2>社区动态</h2>
+      <div id="postList"></div>
+    </section>
+
+    <section class="panel">
+      <h2>帮助入口</h2>
+      <ul style="padding-left: 20px;">
+        <li>技术支持邮箱：support@odsystem.local</li>
+        <li>快速问题：请在帖子标题中标注【求助】</li>
+        <li>算法贡献：可在算法管理页面登记方案并在社区发布说明</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>© 2026 ODsystem</footer>
+
+  <script src="assets/common.js"></script>
+  <script>
+    const postForm = document.getElementById('postForm');
+    const postList = document.getElementById('postList');
+
+    async function loadPosts() {
+      const posts = await OD.request('/api/community/posts');
+      if (!posts.length) {
+        postList.innerHTML = '<p class="muted">暂无社区内容，欢迎发布第一条帖子。</p>';
+        return;
+      }
+      postList.innerHTML = posts.map((p) => `
+        <article class="post">
+          <h3>${OD.escapeHtml(p.title)}</h3>
+          <p class="muted">作者: ${OD.escapeHtml(p.author || '匿名用户')} | 发布时间: ${OD.formatTime(p.createdAt)}</p>
+          <p style="margin-top: 6px;">${OD.escapeHtml(p.content)}</p>
+        </article>
+      `).join('');
+    }
+
+    postForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      OD.clearMessage('postMsg');
+      const body = Object.fromEntries(new FormData(postForm).entries());
+      try {
+        await OD.request('/api/community/posts', { method: 'POST', body });
+        postForm.reset();
+        OD.setMessage('postMsg', '发布成功。', 'ok');
+        await loadPosts();
+      } catch (err) {
+        OD.setMessage('postMsg', err.message, 'error');
+      }
+    });
+
+    document.getElementById('refreshPosts').addEventListener('click', () => {
+      loadPosts()
+        .then(() => OD.setMessage('postMsg', '社区内容已刷新。', 'warn'))
+        .catch((err) => OD.setMessage('postMsg', err.message, 'error'));
+    });
+
+    loadPosts().catch((err) => OD.setMessage('postMsg', err.message, 'error'));
+  </script>
+</body>
+</html>

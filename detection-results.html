@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>检测结果 - ODsystem</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">ODsystem</a>
+    <ul class="nav-links">
+      <li><a href="index.html">首页</a></li>
+      <li><a href="task-publish.html">任务发布</a></li>
+      <li><a href="image-upload.html">图像上传</a></li>
+      <li><a href="algorithm-management.html">算法管理</a></li>
+      <li><a href="detection-results.html">检测结果</a></li>
+      <li><a href="account.html">个人账户</a></li>
+      <li><a href="community-support.html">社区支持</a></li>
+    </ul>
+  </header>
+
+  <main class="container">
+    <section class="page-title">
+      <h1>检测结果页面</h1>
+      <p>执行检测任务并查看目标类别、置信度、算法效果对比。</p>
+    </section>
+
+    <section class="panel">
+      <h2>运行一次检测</h2>
+      <form id="runForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="taskId">任务</label>
+            <select id="taskId" name="taskId"></select>
+          </div>
+          <div class="field">
+            <label for="imageId">图像</label>
+            <select id="imageId" name="imageId"></select>
+          </div>
+          <div class="field">
+            <label for="algorithmId">指定算法（可选）</label>
+            <select id="algorithmId" name="algorithmId"></select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">开始检测</button>
+          <button type="button" class="secondary" id="refreshResults">刷新结果</button>
+        </div>
+      </form>
+      <div id="resultMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+      <h2>结果列表</h2>
+      <div id="resultList"></div>
+    </section>
+  </main>
+
+  <footer>© 2026 ODsystem</footer>
+
+  <script src="assets/common.js"></script>
+  <script>
+    const taskSelect = document.getElementById('taskId');
+    const imageSelect = document.getElementById('imageId');
+    const algoSelect = document.getElementById('algorithmId');
+    const resultList = document.getElementById('resultList');
+
+    async function loadSelectors() {
+      const [tasks, images, algos] = await Promise.all([
+        OD.request('/api/tasks'),
+        OD.request('/api/images'),
+        OD.request('/api/algorithms'),
+      ]);
+
+      taskSelect.innerHTML = tasks.length
+        ? tasks.map((t) => `<option value="${OD.escapeHtml(t.id)}">${OD.escapeHtml(t.name)}</option>`).join('')
+        : '<option value="">请先创建任务</option>';
+
+      imageSelect.innerHTML = images.length
+        ? images.map((i) => `<option value="${OD.escapeHtml(i.id)}">${OD.escapeHtml(i.originalName)}</option>`).join('')
+        : '<option value="">请先上传图像</option>';
+
+      algoSelect.innerHTML = '<option value="">自动选择（当前算法）</option>' +
+        algos.map((a) => `<option value="${OD.escapeHtml(a.id)}">${OD.escapeHtml(a.name)}</option>`).join('');
+    }
+
+    async function loadResults() {
+      const results = await OD.request('/api/results');
+      if (!results.length) {
+        resultList.innerHTML = '<p class="muted">暂无检测结果，先执行一次检测。</p>';
+        return;
+      }
+      resultList.innerHTML = results.map((r) => `
+        <article class="result-card">
+          <h3>${OD.escapeHtml(r.taskName)} <span class="badge">${OD.escapeHtml(r.algorithmName)}</span></h3>
+          <p class="muted">时间: ${OD.formatTime(r.createdAt)} | 目标数: ${r.targetCount} | 平均置信度: ${r.avgConfidence}</p>
+          <p><a href="${r.imageUrl}" target="_blank" rel="noreferrer">查看原图</a></p>
+          <ul>
+            ${r.detections.map((d) => `<li>${OD.escapeHtml(d.label)} | 置信度 ${d.confidence} | bbox(${d.bbox.x}, ${d.bbox.y}, ${d.bbox.w}, ${d.bbox.h})</li>`).join('')}
+          </ul>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('runForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      OD.clearMessage('resultMsg');
+      const payload = {
+        taskId: taskSelect.value,
+        imageId: imageSelect.value,
+        algorithmId: algoSelect.value,
+      };
+
+      if (!payload.taskId || !payload.imageId) {
+        OD.setMessage('resultMsg', '请先选择任务和图像。', 'warn');
+        return;
+      }
+
+      try {
+        await OD.request('/api/results/run', { method: 'POST', body: payload });
+        OD.setMessage('resultMsg', '检测执行成功。', 'ok');
+        await loadResults();
+      } catch (err) {
+        OD.setMessage('resultMsg', err.message, 'error');
+      }
+    });
+
+    document.getElementById('refreshResults').addEventListener('click', () => {
+      loadResults()
+        .then(() => OD.setMessage('resultMsg', '结果列表已刷新。', 'warn'))
+        .catch((err) => OD.setMessage('resultMsg', err.message, 'error'));
+    });
+
+    Promise.all([loadSelectors(), loadResults()]).catch((err) => OD.setMessage('resultMsg', err.message, 'error'));
+  </script>
+</body>
+</html>

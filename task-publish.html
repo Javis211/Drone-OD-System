@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>任务发布 - ODsystem</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">ODsystem</a>
+    <ul class="nav-links">
+      <li><a href="index.html">首页</a></li>
+      <li><a href="task-publish.html">任务发布</a></li>
+      <li><a href="image-upload.html">图像上传</a></li>
+      <li><a href="algorithm-management.html">算法管理</a></li>
+      <li><a href="detection-results.html">检测结果</a></li>
+      <li><a href="account.html">个人账户</a></li>
+      <li><a href="community-support.html">社区支持</a></li>
+    </ul>
+  </header>
+
+  <main class="container">
+    <section class="page-title">
+      <h1>任务发布页面</h1>
+      <p>创建目标检测任务并管理任务执行基础信息。</p>
+    </section>
+
+    <section class="panel">
+      <h2>新建任务</h2>
+      <form id="taskForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">任务名称</label>
+            <input id="name" name="name" required placeholder="如：工业园区巡检-03" />
+          </div>
+          <div class="field">
+            <label for="scene">应用场景</label>
+            <select id="scene" name="scene">
+              <option>高空遥感</option>
+              <option>低空实时巡检</option>
+              <option>复杂光照</option>
+              <option>夜间应急</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="taskType">任务类型</label>
+            <select id="taskType" name="taskType">
+              <option>目标检测</option>
+              <option>异常识别</option>
+              <option>目标统计</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="processMode">处理方式</label>
+            <select id="processMode" name="processMode">
+              <option value="云端检测">云端检测</option>
+              <option value="地面站检测">地面站检测</option>
+              <option value="无人机端嵌入式检测">无人机端嵌入式检测</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-top: 10px;">
+          <label for="targets">检测目标类别（逗号分隔）</label>
+          <input id="targets" name="targets" placeholder="car, person, smoke" />
+        </div>
+        <div class="field" style="margin-top: 10px;">
+          <label for="description">任务说明</label>
+          <textarea id="description" name="description" placeholder="补充任务背景、关注区域、优先级等信息"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit">发布任务</button>
+          <button type="button" class="secondary" id="refreshBtn">刷新列表</button>
+        </div>
+      </form>
+      <div id="taskMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+      <h2>任务列表</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>任务名称</th>
+              <th>场景</th>
+              <th>类型</th>
+              <th>处理方式</th>
+              <th>目标类别</th>
+              <th>创建时间</th>
+            </tr>
+          </thead>
+          <tbody id="taskTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>© 2026 ODsystem</footer>
+
+  <script src="assets/common.js"></script>
+  <script>
+    const taskForm = document.getElementById('taskForm');
+    const taskTable = document.getElementById('taskTable');
+
+    async function loadTasks() {
+      const tasks = await OD.request('/api/tasks');
+      if (!tasks.length) {
+        taskTable.innerHTML = '<tr><td colspan="6" class="muted">暂无任务，请先创建。</td></tr>';
+        return;
+      }
+      taskTable.innerHTML = tasks.slice().reverse().map((task) => `
+        <tr>
+          <td>${OD.escapeHtml(task.name)}</td>
+          <td>${OD.escapeHtml(task.scene || '-')}</td>
+          <td>${OD.escapeHtml(task.taskType || '-')}</td>
+          <td>${OD.escapeHtml(task.processMode || '-')}</td>
+          <td>${OD.escapeHtml(task.targets || '-')}</td>
+          <td>${OD.formatTime(task.createdAt)}</td>
+        </tr>
+      `).join('');
+    }
+
+    taskForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      OD.clearMessage('taskMsg');
+      const fd = new FormData(taskForm);
+      const body = Object.fromEntries(fd.entries());
+
+      try {
+        await OD.request('/api/tasks', { method: 'POST', body });
+        taskForm.reset();
+        OD.setMessage('taskMsg', '任务发布成功。', 'ok');
+        await loadTasks();
+      } catch (err) {
+        OD.setMessage('taskMsg', err.message, 'error');
+      }
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', async () => {
+      try {
+        await loadTasks();
+        OD.setMessage('taskMsg', '任务列表已刷新。', 'warn');
+      } catch (err) {
+        OD.setMessage('taskMsg', err.message, 'error');
+      }
+    });
+
+    loadTasks().catch((err) => OD.setMessage('taskMsg', err.message, 'error'));
+  </script>
+</body>
+</html>

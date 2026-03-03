@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>算法管理 - ODsystem</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">ODsystem</a>
+    <ul class="nav-links">
+      <li><a href="index.html">首页</a></li>
+      <li><a href="task-publish.html">任务发布</a></li>
+      <li><a href="image-upload.html">图像上传</a></li>
+      <li><a href="algorithm-management.html">算法管理</a></li>
+      <li><a href="detection-results.html">检测结果</a></li>
+      <li><a href="account.html">个人账户</a></li>
+      <li><a href="community-support.html">社区支持</a></li>
+    </ul>
+  </header>
+
+  <main class="container">
+    <section class="page-title">
+      <h1>算法管理页面</h1>
+      <p>支持检测算法部署、维护与动态选择，满足多场景与多算力条件。</p>
+    </section>
+
+    <section class="panel">
+      <h2>新增算法</h2>
+      <form id="algoForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">算法名称</label>
+            <input id="name" name="name" required placeholder="如：EdgeLite-v2" />
+          </div>
+          <div class="field">
+            <label for="modelType">模型类型</label>
+            <input id="modelType" name="modelType" placeholder="高精度 / 轻量化 / 融合检测" />
+          </div>
+          <div class="field">
+            <label for="precision">精度等级</label>
+            <select id="precision" name="precision">
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="speed">速度等级</label>
+            <select id="speed" name="speed">
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="device">部署设备</label>
+            <select id="device" name="device">
+              <option value="cloud">cloud</option>
+              <option value="ground">ground</option>
+              <option value="uav">uav</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sceneTags">适用场景（逗号分隔）</label>
+            <input id="sceneTags" name="sceneTags" placeholder="高空遥感,复杂光照" />
+          </div>
+        </div>
+        <div class="field" style="margin-top:10px;">
+          <label for="description">算法描述</label>
+          <textarea id="description" name="description"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit">保存算法</button>
+          <button type="button" class="secondary" id="refreshAlgo">刷新列表</button>
+        </div>
+      </form>
+      <div id="algoMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+      <h2>动态算法选择</h2>
+      <form id="selectForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="scene">场景特征</label>
+            <select id="scene" name="scene">
+              <option>高空遥感</option>
+              <option>低空实时巡检</option>
+              <option>复杂光照</option>
+              <option>夜间应急</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="resolution">图像分辨率</label>
+            <select id="resolution" name="resolution">
+              <option value="high">high</option>
+              <option value="normal">normal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="targetDensity">目标密度</label>
+            <select id="targetDensity" name="targetDensity">
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="compute">设备算力</label>
+            <select id="compute" name="compute">
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="realtime">实时性要求</label>
+            <select id="realtime" name="realtime">
+              <option value="strict">strict</option>
+              <option value="normal">normal</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit">执行动态选择</button>
+        </div>
+      </form>
+      <p id="currentAlgo" class="muted" style="margin-top: 10px;">当前算法: 加载中...</p>
+    </section>
+
+    <section class="panel">
+      <h2>算法列表</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>类型</th>
+              <th>精度</th>
+              <th>速度</th>
+              <th>设备</th>
+              <th>场景</th>
+              <th>创建时间</th>
+            </tr>
+          </thead>
+          <tbody id="algoTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>© 2026 ODsystem</footer>
+
+  <script src="assets/common.js"></script>
+  <script>
+    const algoForm = document.getElementById('algoForm');
+    const selectForm = document.getElementById('selectForm');
+    const algoTable = document.getElementById('algoTable');
+    const currentAlgo = document.getElementById('currentAlgo');
+
+    async function loadAlgorithms() {
+      const list = await OD.request('/api/algorithms');
+      if (!list.length) {
+        algoTable.innerHTML = '<tr><td colspan="7" class="muted">暂无算法。</td></tr>';
+        return;
+      }
+      algoTable.innerHTML = list.slice().reverse().map((a) => `
+        <tr>
+          <td>${OD.escapeHtml(a.name)}</td>
+          <td>${OD.escapeHtml(a.modelType || '-')}</td>
+          <td><span class="badge">${OD.escapeHtml(a.precision || '-')}</span></td>
+          <td><span class="badge">${OD.escapeHtml(a.speed || '-')}</span></td>
+          <td>${OD.escapeHtml(a.device || '-')}</td>
+          <td>${OD.escapeHtml((a.sceneTags || []).join(', ') || '-')}</td>
+          <td>${OD.formatTime(a.createdAt)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadCurrentAlgorithm() {
+      const data = await OD.request('/api/algorithms/current');
+      currentAlgo.textContent = `当前算法: ${data.algorithmName || data.algorithmId || '-'} | 说明: ${data.reason || '-'} | 更新时间: ${OD.formatTime(data.updatedAt)}`;
+    }
+
+    algoForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      OD.clearMessage('algoMsg');
+      const fd = new FormData(algoForm);
+      const payload = Object.fromEntries(fd.entries());
+      payload.sceneTags = (payload.sceneTags || '').split(',').map((v) => v.trim()).filter(Boolean);
+
+      try {
+        await OD.request('/api/algorithms', { method: 'POST', body: payload });
+        algoForm.reset();
+        OD.setMessage('algoMsg', '算法保存成功。', 'ok');
+        await loadAlgorithms();
+      } catch (err) {
+        OD.setMessage('algoMsg', err.message, 'error');
+      }
+    });
+
+    selectForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(selectForm);
+      const payload = Object.fromEntries(fd.entries());
+      try {
+        await OD.request('/api/algorithms/select', { method: 'POST', body: payload });
+        await loadCurrentAlgorithm();
+        OD.setMessage('algoMsg', '已完成动态算法切换。', 'warn');
+      } catch (err) {
+        OD.setMessage('algoMsg', err.message, 'error');
+      }
+    });
+
+    document.getElementById('refreshAlgo').addEventListener('click', async () => {
+      try {
+        await Promise.all([loadAlgorithms(), loadCurrentAlgorithm()]);
+        OD.setMessage('algoMsg', '算法信息已刷新。', 'warn');
+      } catch (err) {
+        OD.setMessage('algoMsg', err.message, 'error');
+      }
+    });
+
+    Promise.all([loadAlgorithms(), loadCurrentAlgorithm()]).catch((err) => OD.setMessage('algoMsg', err.message, 'error'));
+  </script>
+</body>
+</html>

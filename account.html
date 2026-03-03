@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人账户 - ODsystem</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="index.html">ODsystem</a>
+    <ul class="nav-links">
+      <li><a href="index.html">首页</a></li>
+      <li><a href="task-publish.html">任务发布</a></li>
+      <li><a href="image-upload.html">图像上传</a></li>
+      <li><a href="algorithm-management.html">算法管理</a></li>
+      <li><a href="detection-results.html">检测结果</a></li>
+      <li><a href="account.html">个人账户</a></li>
+      <li><a href="community-support.html">社区支持</a></li>
+    </ul>
+  </header>
+
+  <main class="container">
+    <section class="page-title">
+      <h1>个人账户页面</h1>
+      <p>统一管理个人资料、历史任务与算法使用情况。</p>
+    </section>
+
+    <section class="panel">
+      <h2>账户信息</h2>
+      <form id="accountForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="username">用户名</label>
+            <input id="username" name="username" required />
+          </div>
+          <div class="field">
+            <label for="email">邮箱</label>
+            <input id="email" name="email" type="email" />
+          </div>
+          <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" name="phone" />
+          </div>
+          <div class="field">
+            <label for="organization">组织/单位</label>
+            <input id="organization" name="organization" />
+          </div>
+        </div>
+        <div class="field" style="margin-top: 10px;">
+          <label for="bio">个人简介</label>
+          <textarea id="bio" name="bio"></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit">保存账户信息</button>
+          <button type="button" class="secondary" id="refreshAccount">刷新</button>
+        </div>
+      </form>
+      <div id="accountMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+      <h2>历史概览</h2>
+      <div class="kpi" id="historyKpi"></div>
+    </section>
+
+    <section class="panel">
+      <h2>最近任务</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>任务名称</th>
+              <th>场景</th>
+              <th>处理方式</th>
+              <th>创建时间</th>
+            </tr>
+          </thead>
+          <tbody id="taskHistory"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>© 2026 ODsystem</footer>
+
+  <script src="assets/common.js"></script>
+  <script>
+    const accountForm = document.getElementById('accountForm');
+
+    async function loadAccount() {
+      const acc = await OD.request('/api/account');
+      Object.keys(acc).forEach((k) => {
+        const input = document.getElementById(k);
+        if (input) {
+          input.value = acc[k] || '';
+        }
+      });
+    }
+
+    async function loadHistory() {
+      const [tasks, images, algos, results] = await Promise.all([
+        OD.request('/api/tasks'),
+        OD.request('/api/images'),
+        OD.request('/api/algorithms'),
+        OD.request('/api/results'),
+      ]);
+
+      document.getElementById('historyKpi').innerHTML = `
+        <div class="kpi-item"><span class="muted">历史任务</span><strong>${tasks.length}</strong></div>
+        <div class="kpi-item"><span class="muted">上传图像</span><strong>${images.length}</strong></div>
+        <div class="kpi-item"><span class="muted">已部署算法</span><strong>${algos.length}</strong></div>
+        <div class="kpi-item"><span class="muted">检测结果</span><strong>${results.length}</strong></div>
+      `;
+
+      const taskHistory = document.getElementById('taskHistory');
+      if (!tasks.length) {
+        taskHistory.innerHTML = '<tr><td colspan="4" class="muted">暂无历史任务。</td></tr>';
+      } else {
+        taskHistory.innerHTML = tasks.slice(-8).reverse().map((t) => `
+          <tr>
+            <td>${OD.escapeHtml(t.name)}</td>
+            <td>${OD.escapeHtml(t.scene || '-')}</td>
+            <td>${OD.escapeHtml(t.processMode || '-')}</td>
+            <td>${OD.formatTime(t.createdAt)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    accountForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      OD.clearMessage('accountMsg');
+      const body = Object.fromEntries(new FormData(accountForm).entries());
+      try {
+        await OD.request('/api/account', { method: 'PUT', body });
+        OD.setMessage('accountMsg', '账户信息保存成功。', 'ok');
+      } catch (err) {
+        OD.setMessage('accountMsg', err.message, 'error');
+      }
+    });
+
+    document.getElementById('refreshAccount').addEventListener('click', () => {
+      Promise.all([loadAccount(), loadHistory()])
+        .then(() => OD.setMessage('accountMsg', '账户信息已刷新。', 'warn'))
+        .catch((err) => OD.setMessage('accountMsg', err.message, 'error'));
+    });
+
+    Promise.all([loadAccount(), loadHistory()]).catch((err) => OD.setMessage('accountMsg', err.message, 'error'));
+  </script>
+</body>
+</html>

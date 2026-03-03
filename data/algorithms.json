@@ -1,0 +1,43 @@
+[
+  {
+    "id": "algo-hq-1",
+    "name": "SkyVision-HQ",
+    "modelType": "高精度检测",
+    "precision": "high",
+    "speed": "medium",
+    "device": "cloud",
+    "sceneTags": [
+      "高空遥感",
+      "复杂光照"
+    ],
+    "description": "适用于大范围巡检，检测精度优先。",
+    "createdAt": "2026-03-03T00:00:00"
+  },
+  {
+    "id": "algo-rt-1",
+    "name": "EdgeLite-RT",
+    "modelType": "轻量化检测",
+    "precision": "medium",
+    "speed": "high",
+    "device": "uav",
+    "sceneTags": [
+      "低空实时巡检"
+    ],
+    "description": "适用于低延迟、边缘端实时检测。",
+    "createdAt": "2026-03-03T00:00:00"
+  },
+  {
+    "id": "algo-fusion-1",
+    "name": "Fusion-IRVIS",
+    "modelType": "多模态融合",
+    "precision": "high",
+    "speed": "medium",
+    "device": "ground",
+    "sceneTags": [
+      "复杂光照",
+      "夜间应急"
+    ],
+    "description": "可见光+红外融合，适应复杂环境。",
+    "createdAt": "2026-03-03T00:00:00"
+  }
+]
